@@ -353,6 +353,7 @@
       overflow: visible !important;
       text-align: right;
       width: auto !important;
+      padding-top: 5mm;                  /* 上方留白 */
     }
     .grid-container {
       margin: 0 0 0 auto !important;
@@ -978,7 +979,7 @@ function fitPrintScale() {
   const rows = Math.max(...Array.from(grid.children, col => col.children.length));
   const PX = 96 / 25.4;                 // 1mm 換算成 px
   // A4 扣掉 10mm 邊界為 190×277mm，再保留安全空間（手機列印邊界可能較大）
-  const maxW = 186 * PX, maxH = 265 * PX;
+  const maxW = 175 * PX, maxH = 220 * PX;
   const borderW = 4 + 1.5 * (cols - 1); // 外框＋欄線（不隨比例縮放）
   const borderH = 4;
   const scale = Math.min(
