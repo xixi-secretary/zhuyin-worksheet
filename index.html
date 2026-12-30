@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>語詞考券產生器</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500&display=swap');
+
+  :root {
+    --gold: #f5c842;
+    --gold-light: #fdf3c0;
+    --gold-pale: #fffbe8;
+    --ink: #1a1a1a;
+    --ink-light: #555;
+    --red: #e05050;
+    --green: #4caf7d;
+    --border: #ccc;
+    --cell: 56px;   /* 字格大小（螢幕預覽） */
+    --zy-w: 22px;   /* 注音欄寬度 */
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--gold-light);
+    min-height: 100vh;
+    color: var(--ink);
+  }
+
+  header {
+    background: white;
+    border-bottom: 3px solid var(--gold);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 10px rgba(0,0,0,.08);
+  }
+  header .home { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  header h1 { font-family: 'Noto Serif TC', serif; font-size: 17px; font-weight: 700; }
+  header p  { font-size: 11px; color: var(--ink-light); margin-top: 2px; }
+
+  .container { max-width: 860px; margin: 0 auto; padding: 20px 14px; }
+
+  .panel {
+    background: white;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 2px 14px rgba(0,0,0,.08);
+    margin-bottom: 20px;
+  }
+  .panel h2 {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel h2::before {
+    content: '';
+    display: inline-block;
+    width: 4px; height: 16px;
+    background: var(--gold);
+    border-radius: 2px;
+  }
+
+  label { font-size: 12px; color: var(--ink-light); display: block; margin-bottom: 5px; }
+  textarea {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: 14px;
+    outline: none;
+    resize: vertical;
+    min-height: 80px;
+    line-height: 1.8;
+    transition: border .2s;
+  }
+  textarea:focus { border-color: var(--gold); }
+
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+  .col { flex: 1; min-width: 140px; }
+
+  select {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 13px;
+    background: white;
+    outline: none;
+  }
+
+  .btn-generate {
+    width: 100%;
+    margin-top: 16px;
+    padding: 13px;
+    background: var(--gold);
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: 'Noto Serif TC', serif;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+  .btn-generate:hover { background: #e8b800; transform: translateY(-1px); }
+  .btn-generate:disabled { opacity: .6; cursor: default; transform: none; }
+
+  /* Preview */
+  .preview-panel { background: white; border-radius: 14px; padding: 20px; box-shadow: 0 2px 14px rgba(0,0,0,.08); }
+  .preview-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+  .preview-title { font-family: 'Noto Serif TC', serif; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .preview-title::before { content: ''; display: inline-block; width: 4px; height: 16px; background: var(--gold); border-radius: 2px; }
+
+  .hint { background: var(--gold-pale); border: 1px solid #f0d860; border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #7a6a00; margin-bottom: 14px; }
+
+  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn-sm {
+    padding: 6px 12px; border-radius: 7px; font-size: 12px;
+    font-family: 'Noto Sans TC', sans-serif; cursor: pointer; border: none;
+    transition: background .2s; font-weight: 500;
+  }
+  .btn-print { background: #3a6db5; color: white; }
+  .btn-print:hover { background: #2e58a0; }
+  .btn-reveal { background: #f0f0f0; color: var(--ink); }
+  .btn-reveal:hover { background: #e0e0e0; }
+  .btn-hide { background: #f0f0f0; color: var(--ink); }
+  .btn-hide:hover { background: #e0e0e0; }
+
+  /* ── WORKSHEET GRID ── */
+  .worksheet-wrap { overflow-x: auto; }
+
+  /* Outer grid: columns go right to left (traditional vertical) */
+  .grid-container {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    border: 2px solid #111;
+    width: fit-content;
+    margin: 0 auto;
+  }
+
+  /* Each column is a vertical strip */
+  .grid-col {
+    display: flex;
+    flex-direction: column;
+    border-left: 1.5px solid #111;
+  }
+  .grid-col:last-child { border-left: none; }
+
+  /* Each cell = 字格 + 注音欄 side by side */
+  .cell {
+    display: flex;
+    flex-direction: row;
+    width: calc(var(--cell) + var(--zy-w));
+    height: var(--cell);
+    border-bottom: 1.5px solid #111;
+    flex-shrink: 0;
+  }
+  /* 保留所有格子底線，包含最後一格 */
+
+  /* 字格: square（無田字虛線） */
+  .char-box {
+    width: var(--cell);
+    height: var(--cell);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .cell.punct .char-box { cursor: default; }
+
+  .char-inner {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 34px;
+    line-height: 1;
+    position: relative;
+    z-index: 1;
+    user-select: none;
+    transition: opacity .12s;
+  }
+  .cell.punct .char-inner { font-size: 22px; }
+
+  /* Hidden = char invisible only, box stays identical */
+  .cell.hidden .char-inner { visibility: hidden; }
+
+  .char-box:not(.no-hover):hover .char-inner { opacity: .5; }
+
+  /* 需要確認的注音（破音字／查不到） */
+  .cell.need-check .zy-col { background:#ffe3e3; box-shadow:inset 0 0 0 2px #e05050; }
+  @media print { .cell.need-check .zy-col { background:none; box-shadow:none; } }
+
+  /* 注音欄 */
+  .zy-col {
+    width: var(--zy-w);
+    height: var(--cell);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    border-left: 1px solid #888;
+  }
+
+  /* 注音符號垂直排列 */
+  .zy-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  /* 每個注音符號一行，最後一行含聲調 */
+  .zy-row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    line-height: 1;
+  }
+
+  .zy-sym {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 11px;
+    color: #222;
+    user-select: none;
+    display: block;
+    line-height: 1.25;
+  }
+
+  /* 聲調緊貼最後符號右側 */
+  .zy-tone {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 10px;
+    color: #222;
+    user-select: none;
+    display: block;
+    line-height: 1.25;
+  }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-light); }
+  .empty-state .icon { font-size: 36px; margin-bottom: 10px; }
+
+  /* Popup */
+  .zy-popup {
+    position: fixed;
+    background: white;
+    border: 1.5px solid #ddd;
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.16);
+    z-index: 999;
+    min-width: 170px;
+    display: none;
+  }
+  .zy-popup.open { display: block; }
+  .zy-popup h4 { font-size: 13px; margin-bottom: 10px; color: var(--ink-light); text-align: center; }
+  .zy-options { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .zy-option {
+    flex: 1; min-width: 60px;
+    padding: 7px 4px; border: 1.5px solid #ccc; border-radius: 8px;
+    text-align: center; cursor: pointer; font-size: 14px;
+    transition: border-color .2s, background .2s;
+    font-family: 'Noto Serif TC', serif;
+  }
+  .zy-option:hover { border-color: var(--gold); background: var(--gold-pale); }
+  .zy-option.selected { border-color: var(--green); background: #edfaf3; }
+  .zy-option small { display: block; font-size: 10px; color: var(--ink-light); margin-top: 2px; font-family: 'Noto Sans TC', sans-serif; }
+  .zy-inp {
+    width: 100%; padding: 6px 10px; border: 1.5px solid #ccc;
+    border-radius: 6px; font-size: 14px; margin-bottom: 8px;
+    font-family: 'Noto Serif TC', serif;
+  }
+  .zy-btn-hide {
+    width: 100%; padding: 8px; background: var(--green); color: white;
+    border: none; border-radius: 8px; font-size: 13px; cursor: pointer;
+    font-family: 'Noto Sans TC', sans-serif;
+  }
+  .zy-btn-hide:hover { background: #3a9463; }
+
+  /* ── 介面微調（僅螢幕，不影響列印） ── */
+  @media screen {
+    header { padding: 14px 20px; }
+    header h1 { font-size: 19px; }
+    header p { font-size: 12.5px; margin-top: 3px; }
+    .container { padding: 18px 14px 32px; }
+    .panel, .preview-panel { padding: 22px; }
+    .panel { margin-bottom: 16px; }
+    .panel h2, .preview-title { font-size: 16px; }
+    label { font-size: 13.5px; margin-bottom: 7px; }
+    textarea { font-size: 16px; }
+    select { font-size: 16px; min-height: 44px; }
+    .hint { font-size: 13px; line-height: 1.7; padding: 10px 14px; margin-bottom: 16px; }
+    .empty-state { font-size: 14px; }
+
+    /* 按鈕 */
+    .btn-generate, .btn-sm { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .btn-generate { min-height: 52px; margin-top: 18px; font-size: 17px; color: var(--ink); box-shadow: 0 2px 0 #d9a900; }
+    .btn-generate:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+    .preview-header { gap: 12px; margin-bottom: 16px; }
+    .btn-group { gap: 10px; align-items: center; }
+    .btn-sm { min-height: 44px; padding: 10px 16px; border-radius: 10px; font-size: 14px; }
+    .btn-reveal, .btn-hide { background: white; border: 1.5px solid var(--gold); }
+    .btn-reveal:hover, .btn-hide:hover { background: var(--gold-pale); }
+    .btn-reveal:active, .btn-hide:active { background: var(--gold-light); }
+    .btn-print { margin-left: 14px; min-width: 96px; font-weight: 700; }
+    .btn-print:active { background: #244880; }
+    .btn-generate:focus-visible, .btn-sm:focus-visible { outline: 3px solid #3a6db5; outline-offset: 2px; }
+
+    /* 預覽靠右（直式由右往左閱讀） */
+    .worksheet-wrap { text-align: right; }
+    .grid-container { text-align: left; }
+  }
+
+  @media screen and (max-width: 600px) {
+    .panel, .preview-panel { padding: 18px 14px; }
+    .btn-group { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .btn-sm { min-height: 48px; padding: 10px 6px; }
+    .btn-print { grid-column: 1 / -1; margin: 8px 0 0; }
+  }
+
+  @media print {
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: white !important; margin: 0; padding: 0; }
+    header { display: none !important; }
+    .panel { display: none !important; }
+    .hint { display: none !important; }
+    .btn-group { display: none !important; }
+    .preview-header { display: none !important; }
+    .zy-popup { display: none !important; }
+    .container { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+    .preview-panel { box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; margin: 0 !important; }
+    .worksheet-wrap {
+      overflow: visible !important;
+      text-align: right;
+      width: auto !important;
+    }
+    .grid-container {
+      margin: 0 0 0 auto !important;
+      display: inline-flex !important;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .grid-col {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    :root {
+      --cell: 20mm;
+      --zy-w: 8mm;
+    }
+    .char-inner { font-size: 14mm !important; }
+    .cell.punct .char-inner { font-size: 9mm !important; }
+    .zy-sym { font-size: 4mm !important; }
+    .zy-tone { font-size: 3.5mm !important; }
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+  }
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="語詞考券">
+<meta name="theme-color" content="#f5c518">
+</head>
+<body>
+
+<header>
+  <div class="home" onclick="goHome()">
+    <h1>語詞考券產生器</h1>
+    <p>輸入語詞，自動產生注音國字填空練習</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="panel">
+    <h2>設定考券</h2>
+
+    <div style="margin-bottom:12px">
+      <label>輸入語詞（以句號、逗號、空格或換行分隔）</label>
+      <textarea id="wordsInput" placeholder=""></textarea>
+    </div>
+
+    <div class="row">
+      <div class="col" style="max-width:180px">
+        <label>每列字數</label>
+        <select id="colCount">
+          <option value="10">10 字</option>
+          <option value="12" selected>12 字</option>
+          <option value="14">14 字</option>
+          <option value="16">16 字</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-generate" onclick="generate()">生成預覽</button>
+  </div>
+
+  <div class="preview-panel">
+    <div class="preview-header">
+      <div class="preview-title">預覽</div>
+      <div class="btn-group">
+        <button class="btn-sm btn-reveal" onclick="toggleChars()">國字顯示/隱藏</button>
+        <button class="btn-sm btn-hide"   onclick="toggleZy()">注音顯示/隱藏</button>
+        <button class="btn-sm btn-print"  onclick="autoPrintScale()">列印</button>
+      </div>
+    </div>
+    <div class="hint">紅框注音是破音字或查不到的字，請點它確認；改一次會記住，下次同一個詞自動套用。點擊<strong>國字</strong>可切換顯示／隱藏</div>
+    <div id="worksheetArea">
+      <div class="empty-state">
+        <p>請輸入語詞後按「生成預覽」</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Zhuyin Popup -->
+<div class="zy-popup" id="zyPopup">
+  <h4 id="zyPopupTitle">選擇注音</h4>
+  <div class="zy-options" id="zyOptions"></div>
+  <button class="zy-btn-hide" onclick="document.getElementById('zyPopup').classList.remove('open')">確定</button>
+</div>
+
+<script>
+// ── Zhuyin Database ──
+const ZY = {
+  '一':'ㄧ','二':'ㄦˋ','三':'ㄙㄢ','四':'ㄙˋ','五':'ㄨˇ','六':'ㄌㄧㄡˋ',
+  '七':'ㄑㄧ','八':'ㄅㄚ','九':'ㄐㄧㄡˇ','十':'ㄕˊ','百':'ㄅㄞˇ','千':'ㄑㄧㄢ',
+  '萬':'ㄨㄢˋ','零':'ㄌㄧㄥˊ','人':'ㄖㄣˊ','大':'ㄉㄚˋ','小':'ㄒㄧㄠˇ','中':'ㄓㄨㄥ',
+  '上':'ㄕㄤˋ','下':'ㄒㄧㄚˋ','左':'ㄗㄨㄛˇ','右':'ㄧㄡˋ','前':'ㄑㄧㄢˊ','後':'ㄏㄡˋ',
+  '東':'ㄉㄨㄥ','西':'ㄒㄧ','南':'ㄋㄢˊ','北':'ㄅㄟˇ','內':'ㄋㄟˋ','外':'ㄨㄞˋ',
+  '裡':'ㄌㄧˇ','旁':'ㄆㄤˊ','遠':'ㄩㄢˇ','近':'ㄐㄧㄣˋ','高':'ㄍㄠ','低':'ㄉㄧ',
+  '間':'ㄐㄧㄢ','你':'ㄋㄧˇ','我':'ㄨㄛˇ','他':'ㄊㄚ','她':'ㄊㄚ','它':'ㄊㄚ',
+  '們':'ㄇㄣ˙','自':'ㄗˋ','己':'ㄐㄧˇ','誰':'ㄕㄟˊ','爺':'ㄧㄝˊ','奶':'ㄋㄞˇ',
+  '爸':'ㄅㄚˋ','媽':'ㄇㄚ','哥':'ㄍㄜ','姐':'ㄐㄧㄝˇ','弟':'ㄉㄧˋ','妹':'ㄇㄟˋ',
+  '叔':'ㄕㄨˊ','伯':'ㄅㄛˊ','姑':'ㄍㄨ','舅':'ㄐㄧㄡˋ','姨':'ㄧˊ','兒':'ㄦˊ',
+  '子':'ㄗˇ','女':'ㄋㄩˇ','孫':'ㄙㄨㄣ','夫':'ㄈㄨ','妻':'ㄑㄧ','親':'ㄑㄧㄣ',
+  '族':'ㄗㄨˊ','家':'ㄐㄧㄚ','鄰':'ㄌㄧㄣˊ','居':'ㄐㄩ','天':'ㄊㄧㄢ','地':'ㄉㄜ˙',
+  '日':'ㄖˋ','月':'ㄩㄝˋ','星':'ㄒㄧㄥ','山':'ㄕㄢ','水':'ㄕㄨㄟˇ','火':'ㄏㄨㄛˇ',
+  '木':'ㄇㄨˋ','土':'ㄊㄨˇ','金':'ㄐㄧㄣ','石':'ㄕˊ','風':'ㄈㄥ','雨':'ㄩˇ',
+  '雪':'ㄒㄩㄝˇ','雲':'ㄩㄣˊ','電':'ㄉㄧㄢˋ','雷':'ㄌㄟˊ','光':'ㄍㄨㄤ','空':'ㄎㄨㄥ',
+  '海':'ㄏㄞˇ','河':'ㄏㄜˊ','湖':'ㄏㄨˊ','溪':'ㄒㄧ','林':'ㄌㄧㄣˊ','森':'ㄙㄣ',
+  '草':'ㄘㄠˇ','花':'ㄏㄨㄚ','葉':'ㄧㄝˋ','樹':'ㄕㄨˋ','根':'ㄍㄣ','泥':'ㄋㄧˊ',
+  '沙':'ㄕㄚ','田':'ㄊㄧㄢˊ','園':'ㄩㄢˊ','農':'ㄋㄨㄥˊ','種':'ㄓㄨㄥˇ','果':'ㄍㄨㄛˇ',
+  '春':'ㄔㄨㄣ','夏':'ㄒㄧㄚˋ','秋':'ㄑㄧㄡ','冬':'ㄉㄨㄥ','冷':'ㄌㄥˇ','熱':'ㄖㄜˋ',
+  '暖':'ㄋㄨㄢˇ','涼':'ㄌㄧㄤˊ','晴':'ㄑㄧㄥˊ','季':'ㄐㄧˋ','貓':'ㄇㄠ','狗':'ㄍㄡˇ',
+  '鳥':'ㄋㄧㄠˇ','魚':'ㄩˊ','馬':'ㄇㄚˇ','牛':'ㄋㄧㄡˊ','羊':'ㄧㄤˊ','豬':'ㄓㄨ',
+  '雞':'ㄐㄧ','鴨':'ㄧㄚ','兔':'ㄊㄨˋ','蛇':'ㄕㄜˊ','蛙':'ㄨㄚ','熊':'ㄒㄩㄥˊ',
+  '象':'ㄒㄧㄤˋ','獅':'ㄕ','虎':'ㄏㄨˇ','狼':'ㄌㄤˊ','鹿':'ㄌㄨˋ','猴':'ㄏㄡˊ',
+  '蜂':'ㄈㄥ','蜜':'ㄇㄧˋ','蟲':'ㄔㄨㄥˊ','螞':'ㄇㄚˇ','蟻':'ㄧˇ','蝴':'ㄏㄨˊ',
+  '蝶':'ㄉㄧㄝˊ','鯨':'ㄐㄧㄥ','蝦':'ㄒㄧㄚ','蟹':'ㄒㄧㄝˋ','頭':'ㄊㄡˊ','臉':'ㄌㄧㄢˇ',
+  '眼':'ㄧㄢˇ','耳':'ㄦˇ','鼻':'ㄅㄧˊ','嘴':'ㄗㄨㄟˇ','口':'ㄎㄡˇ','牙':'ㄧㄚˊ',
+  '舌':'ㄕㄜˊ','頸':'ㄐㄧㄥˇ','手':'ㄕㄡˇ','腳':'ㄐㄧㄠˇ','腿':'ㄊㄨㄟˇ','背':'ㄅㄟˋ',
+  '胸':'ㄒㄩㄥ','肚':'ㄉㄨˋ','肩':'ㄐㄧㄢ','骨':'ㄍㄨˇ','皮':'ㄆㄧˊ','血':'ㄒㄧㄝˇ',
+  '心':'ㄒㄧㄣ','肺':'ㄈㄟˋ','胃':'ㄨㄟˋ','腦':'ㄋㄠˇ','髮':'ㄈㄚˋ','眉':'ㄇㄟˊ',
+  '指':'ㄓˇ','身':'ㄕㄣ','體':'ㄊㄧˇ','膚':'ㄈㄨ','紅':'ㄏㄨㄥˊ','橙':'ㄔㄥˊ',
+  '黃':'ㄏㄨㄤˊ','綠':'ㄌㄩˋ','藍':'ㄌㄢˊ','紫':'ㄗˇ','黑':'ㄏㄟ','白':'ㄅㄞˊ',
+  '灰':'ㄏㄨㄟ','棕':'ㄗㄨㄥ','彩':'ㄘㄞˇ','色':'ㄙㄜˋ','今':'ㄐㄧㄣ','昨':'ㄗㄨㄛˊ',
+  '明':'ㄇㄧㄥˊ','年':'ㄋㄧㄢˊ','時':'ㄕˊ','分':'ㄈㄣ','早':'ㄗㄠˇ','晚':'ㄨㄢˇ',
+  '午':'ㄨˇ','夜':'ㄧㄝˋ','週':'ㄓㄨㄟ','期':'ㄑㄧˊ','秒':'ㄇㄧㄠˇ','節':'ㄐㄧㄝˊ',
+  '假':'ㄐㄧㄚˇ','學':'ㄒㄩㄝˊ','校':'ㄒㄧㄠˋ','老':'ㄌㄠˇ','師':'ㄕ','同':'ㄊㄨㄥˊ',
+  '班':'ㄅㄢ','課':'ㄎㄜˋ','書':'ㄕㄨ','本':'ㄅㄣˇ','筆':'ㄅㄧˇ','紙':'ㄓˇ',
+  '字':'ㄗˋ','文':'ㄨㄣˊ','語':'ㄩˇ','詞':'ㄘˊ','題':'ㄊㄧˊ','答':'ㄉㄚˊ',
+  '問':'ㄨㄣˋ','作':'ㄗㄨㄛˋ','業':'ㄧㄝˋ','練':'ㄌㄧㄢˋ','習':'ㄒㄧˊ','考':'ㄎㄠˇ',
+  '試':'ㄕˋ','成':'ㄔㄥˊ','教':'ㄐㄧㄠ','室':'ㄕˋ','音':'ㄧㄣ','樂':'ㄌㄜˋ',
+  '美':'ㄇㄟˇ','術':'ㄕㄨˋ','育':'ㄩˋ','算':'ㄙㄨㄢˋ','數':'ㄕㄨˋ','館':'ㄍㄨㄢˇ',
+  '走':'ㄗㄡˇ','跑':'ㄆㄠˇ','跳':'ㄊㄧㄠˋ','飛':'ㄈㄟ','游':'ㄧㄡˊ','爬':'ㄆㄚˊ',
+  '站':'ㄓㄢˋ','坐':'ㄗㄨㄛˋ','躺':'ㄊㄤˇ','看':'ㄎㄢˋ','聽':'ㄊㄧㄥ','說':'ㄕㄨㄛ',
+  '讀':'ㄉㄨˊ','寫':'ㄒㄧㄝˇ','唱':'ㄔㄤˋ','畫':'ㄏㄨㄚˋ','吃':'ㄔ','喝':'ㄏㄜ',
+  '睡':'ㄕㄨㄟˋ','玩':'ㄨㄢˊ','笑':'ㄒㄧㄠˋ','哭':'ㄎㄨ','想':'ㄒㄧㄤˇ','開':'ㄎㄞ',
+  '關':'ㄍㄨㄢ','拿':'ㄋㄚˊ','放':'ㄈㄤˋ','找':'ㄓㄠˇ','拉':'ㄌㄚ','推':'ㄊㄨㄟ',
+  '打':'ㄉㄚˇ','拍':'ㄆㄞ','洗':'ㄒㄧˇ','穿':'ㄔㄨㄢ','脫':'ㄊㄨㄛ','買':'ㄇㄞˇ',
+  '賣':'ㄇㄞˋ','送':'ㄙㄨㄥˋ','收':'ㄕㄡ','借':'ㄐㄧㄝˋ','還':'ㄏㄨㄢˊ','幫':'ㄅㄤ',
+  '救':'ㄐㄧㄡˋ','保':'ㄅㄠˇ','護':'ㄏㄨˋ','帶':'ㄉㄞˋ','等':'ㄉㄥˇ','用':'ㄩㄥˋ',
+  '做':'ㄗㄨㄛˋ','建':'ㄐㄧㄢˋ','造':'ㄗㄠˋ','修':'ㄒㄧㄡ','剪':'ㄐㄧㄢˇ','知':'ㄓ',
+  '道':'ㄉㄠˋ','懂':'ㄉㄨㄥˇ','記':'ㄐㄧˋ','忘':'ㄨㄤˋ','告':'ㄍㄠˋ','訴':'ㄙㄨˋ',
+  '回':'ㄏㄨㄟˊ','講':'ㄐㄧㄤˇ','搖':'ㄧㄠˊ','摘':'ㄓㄞ','採':'ㄘㄞˇ','搬':'ㄅㄢ',
+  '換':'ㄏㄨㄢˋ','整':'ㄓㄥˇ','理':'ㄌㄧˇ','跟':'ㄍㄣ','騎':'ㄑㄧˊ','舉':'ㄐㄩˇ',
+  '接':'ㄐㄧㄝ','掛':'ㄍㄨㄚˋ','排':'ㄆㄞˊ','插':'ㄔㄚ','愛':'ㄞˋ','喜':'ㄒㄧˇ',
+  '歡':'ㄏㄨㄢ','快':'ㄎㄨㄞˋ','難':'ㄋㄢˊ','過':'ㄍㄨㄛˋ','傷':'ㄕㄤ','生':'ㄕㄥ',
+  '氣':'ㄑㄧˋ','怒':'ㄋㄨˋ','怕':'ㄆㄚˋ','害':'ㄏㄞˋ','感':'ㄍㄢˇ','謝':'ㄒㄧㄝˋ',
+  '擔':'ㄉㄢ','思':'ㄙ','念':'ㄋㄧㄢˋ','急':'ㄐㄧˊ','慌':'ㄏㄨㄤ','驚':'ㄐㄧㄥ',
+  '訝':'ㄧㄚˋ','恨':'ㄏㄣˋ','是':'ㄕˋ','不':'ㄅㄨˋ','也':'ㄧㄝˇ','都':'ㄉㄡ',
+  '很':'ㄏㄣˇ','太':'ㄊㄞˋ','最':'ㄗㄨㄟˋ','真':'ㄓㄣ','才':'ㄘㄞˊ','就':'ㄐㄧㄡˋ',
+  '已':'ㄧˇ','經':'ㄐㄧㄥ','又':'ㄧㄡˋ','再':'ㄗㄞˋ','從':'ㄘㄨㄥˊ','到':'ㄉㄠˋ',
+  '在':'ㄗㄞˋ','有':'ㄧㄡˇ','沒':'ㄇㄟˊ','和':'ㄏㄜˊ','與':'ㄩˇ','或':'ㄏㄨㄛˋ',
+  '但':'ㄉㄢˋ','雖':'ㄙㄨㄟ','然':'ㄖㄢˊ','因':'ㄧㄣ','為':'ㄨㄟˊ','所':'ㄙㄨㄛˇ',
+  '以':'ㄧˇ','如':'ㄖㄨˊ','只':'ㄓˇ','要':'ㄧㄠˋ','讓':'ㄖㄤˋ','被':'ㄅㄟˋ',
+  '把':'ㄅㄚˇ','給':'ㄍㄟˇ','向':'ㄒㄧㄤˋ','比':'ㄅㄧˇ','像':'ㄒㄧㄤˋ','的':'ㄉㄜ˙',
+  '得':'ㄉㄜ˙','了':'ㄌㄜ˙','著':'ㄓㄜ˙','嗎':'ㄇㄚ˙','呢':'ㄋㄜ˙','吧':'ㄅㄚ˙',
+  '來':'ㄌㄞˊ','去':'ㄑㄩˋ','能':'ㄋㄥˊ','會':'ㄏㄨㄟˋ','可':'ㄎㄜˇ','對':'ㄉㄨㄟˋ',
+  '悄':'ㄑㄧㄠˇ','話':'ㄏㄨㄚˋ','神':'ㄕㄣˊ','秘':'ㄇㄧˋ','其':'ㄑㄧˊ','病':'ㄅㄧㄥˋ',
+  '探':'ㄊㄢˋ','望':'ㄨㄤˋ','惜':'ㄒㄧ','無':'ㄨˊ','法':'ㄈㄚˇ','辦':'ㄅㄢˋ',
+  '挖':'ㄨㄚ','坑':'ㄎㄥ','之':'ㄓ','請':'ㄑㄧㄥˇ','客':'ㄎㄜˋ','吸':'ㄒㄧ',
+  '模':'ㄇㄡˊ','樣':'ㄧㄤˋ','度':'ㄉㄨˋ','久':'ㄐㄧㄡˇ','條':'ㄊㄧㄠˊ','飯':'ㄈㄢˋ',
+  '麵':'ㄇㄧㄢˋ','湯':'ㄊㄤ','菜':'ㄘㄞˋ','肉':'ㄖㄡˋ','蛋':'ㄉㄢˋ','豆':'ㄉㄡˋ',
+  '腐':'ㄈㄨˇ','餅':'ㄅㄧㄥˇ','糖':'ㄊㄤˊ','米':'ㄇㄧˇ','包':'ㄅㄠ','粥':'ㄓㄡ',
+  '糕':'ㄍㄠ','醋':'ㄘㄨˋ','鹽':'ㄧㄢˊ','油':'ㄧㄡˊ','桌':'ㄓㄨㄛ','椅':'ㄧˇ',
+  '床':'ㄔㄨㄤˊ','門':'ㄇㄣˊ','窗':'ㄔㄨㄤ','燈':'ㄉㄥ','鐘':'ㄓㄨㄥ','鏡':'ㄐㄧㄥˋ',
+  '球':'ㄑㄧㄡˊ','車':'ㄔㄜ','船':'ㄔㄨㄢˊ','機':'ㄐㄧ','視':'ㄕˋ','衣':'ㄧ',
+  '服':'ㄈㄨˊ','鞋':'ㄒㄧㄝˊ','帽':'ㄇㄠˋ','袋':'ㄉㄞˋ','錢':'ㄑㄧㄢˊ','禮':'ㄌㄧˇ',
+  '物':'ㄨˋ','具':'ㄐㄩˋ','冰':'ㄅㄧㄥ','箱':'ㄒㄧㄤ','架':'ㄐㄧㄚˋ','燒':'ㄕㄠ',
+  '碗':'ㄨㄢˇ','盤':'ㄆㄢˊ','筷':'ㄎㄨㄞˋ','杯':'ㄅㄟ','瓶':'ㄆㄧㄥˊ','鍋':'ㄍㄨㄛ',
+  '房':'ㄈㄤˊ','院':'ㄩㄢˋ','公':'ㄍㄨㄥ','市':'ㄕˋ','商':'ㄕㄤ','店':'ㄉㄧㄢˋ',
+  '路':'ㄌㄨˋ','街':'ㄐㄧㄝ','橋':'ㄑㄧㄠˊ','城':'ㄔㄥˊ','村':'ㄘㄨㄣ','鄉':'ㄒㄧㄤ',
+  '國':'ㄍㄨㄛˊ','台':'ㄊㄞˊ','灣':'ㄨㄢ','縣':'ㄒㄧㄢˋ','區':'ㄑㄩ','醫':'ㄧ',
+  '超':'ㄔㄠ','場':'ㄔㄤˊ','廚':'ㄔㄨˊ','廁':'ㄘˋ','好':'ㄏㄠˇ','壞':'ㄏㄨㄞˋ',
+  '新':'ㄒㄧㄣ','舊':'ㄐㄧㄡˋ','多':'ㄉㄨㄛ','少':'ㄕㄠˇ','長':'ㄔㄤˊ','短':'ㄉㄨㄢˇ',
+  '寬':'ㄎㄨㄢ','窄':'ㄓㄞˇ','重':'ㄓㄨㄥˋ','輕':'ㄑㄧㄥ','圓':'ㄩㄢˊ','平':'ㄆㄧㄥˊ',
+  '直':'ㄓˊ','甜':'ㄊㄧㄢˊ','苦':'ㄎㄨˇ','辣':'ㄌㄚˋ','酸':'ㄙㄨㄢ','鹹':'ㄒㄧㄢˊ',
+  '香':'ㄒㄧㄤ','臭':'ㄔㄡˋ','軟':'ㄖㄨㄢˇ','硬':'ㄧㄥˋ','滑':'ㄏㄨㄚˊ','粗':'ㄘㄨ',
+  '細':'ㄒㄧˋ','亮':'ㄌㄧㄤˋ','暗':'ㄢˋ','安':'ㄢ','全':'ㄑㄩㄢˊ','危':'ㄨㄟˊ',
+  '險':'ㄒㄧㄢˇ','勇':'ㄩㄥˇ','敢':'ㄍㄢˇ','溫':'ㄨㄣ','柔':'ㄖㄡˊ','善':'ㄕㄢˋ',
+  '良':'ㄌㄧㄤˊ','誠':'ㄔㄥˊ','實':'ㄕˊ','認':'ㄖㄣˋ','努':'ㄋㄨˇ','力':'ㄌㄧˋ',
+  '聰':'ㄘㄨㄥ','活':'ㄏㄨㄛˊ','潑':'ㄆㄛ','靜':'ㄐㄧㄥˋ','乖':'ㄍㄨㄞ','乾':'ㄍㄢ',
+  '淨':'ㄐㄧㄥˋ','髒':'ㄗㄤ','胖':'ㄆㄤˋ','瘦':'ㄕㄡˋ','深':'ㄕㄣ','淺':'ㄑㄧㄢˇ',
+  '滿':'ㄇㄢˇ','覺':'ㄐㄩㄝˊ','餐':'ㄘㄢ','螢':'ㄧㄥˊ','幕':'ㄇㄨˋ','發':'ㄈㄚ',
+  '意':'ㄧˋ','注':'ㄓㄨˋ','符':'ㄈㄨˊ','號':'ㄏㄠˋ','聲':'ㄕㄥ','調':'ㄉㄧㄠˋ',
+  '句':'ㄐㄩˋ','段':'ㄉㄨㄢˋ','篇':'ㄆㄧㄢ','章':'ㄓㄤ','名':'ㄇㄧㄥˊ','位':'ㄨㄟˋ',
+  '個':'ㄍㄜˋ','些':'ㄒㄧㄝ','每':'ㄇㄟˇ','各':'ㄍㄜˋ','共':'ㄍㄨㄥˋ','半':'ㄅㄢˋ',
+  '雙':'ㄕㄨㄤ','單':'ㄉㄢ','次':'ㄘˋ','第':'ㄉㄧˋ','常':'ㄔㄤˊ','總':'ㄗㄨㄥˇ',
+  '慢':'ㄇㄢˋ','剛':'ㄍㄤ','曾':'ㄘㄥˊ','信':'ㄒㄧㄣˋ','封':'ㄈㄥ','簿':'ㄅㄨˋ',
+  '藥':'ㄧㄠˋ','針':'ㄓㄣ','痛':'ㄊㄨㄥˋ','癢':'ㄧㄤˇ','錯':'ㄘㄨㄛˋ','準':'ㄓㄨㄣˇ',
+  '備':'ㄅㄟˋ','移':'ㄧˊ','搜':'ㄙㄡ','尋':'ㄒㄩㄣˊ','清':'ㄑㄧㄥ','濁':'ㄓㄨㄛˊ',
+  '溼':'ㄕ','強':'ㄑㄧㄤˊ','弱':'ㄖㄨㄛˋ','厚':'ㄏㄡˋ','薄':'ㄅㄛˊ','尖':'ㄐㄧㄢ',
+  '報':'ㄅㄠˋ','帖':'ㄊㄧㄝ','解':'ㄐㄧㄝˇ','釋':'ㄕˋ','冊':'ㄘㄜˋ','卷':'ㄐㄩㄢˋ',
+  '正':'ㄓㄥˋ','反':'ㄈㄢˇ','合':'ㄏㄜˊ','別':'ㄅㄧㄝˊ','加':'ㄐㄧㄚ','減':'ㄐㄧㄢˇ',
+  '乘':'ㄔㄥˊ','除':'ㄔㄨˊ','方':'ㄈㄤ','角':'ㄐㄧㄠˇ','線':'ㄒㄧㄢˋ','點':'ㄉㄧㄢˇ',
+  '顏':'ㄧㄢˊ','形':'ㄒㄧㄥˊ','狀':'ㄓㄨㄤˋ','興':'ㄒㄧㄥˋ','悲':'ㄅㄟ','孤':'ㄍㄨ',
+  '寂':'ㄐㄧˊ','寞':'ㄇㄛˋ','羞':'ㄒㄧㄡ',
+  '櫃':'ㄍㄨㄟˋ','頭':'ㄊㄡˊ','領':'ㄌㄧㄥˇ','頸':'ㄐㄧㄥˇ','題':'ㄊㄧˊ',
+  '緊':'ㄐㄧㄣˇ','整':'ㄓㄥˇ','齊':'ㄑㄧˊ','豐':'ㄈㄥ','富':'ㄈㄨˋ',
+  '漂':'ㄆㄧㄠ','亮':'ㄌㄧㄤˋ','整':'ㄓㄥˇ','齊':'ㄑㄧˊ','乾':'ㄍㄢ',
+  '淨':'ㄐㄧㄥˋ','確':'ㄑㄩㄝˋ','定':'ㄉㄧㄥˋ','完':'ㄨㄢˊ','成':'ㄔㄥˊ',
+  '龍':'ㄌㄨㄥˊ','龜':'ㄍㄨㄟ','噴':'ㄆㄣˋ','傑':'ㄐㄧㄝˊ','尾':'ㄨㄟˇ',
+  '蘋':'ㄆㄧㄣˊ','蕉':'ㄐㄧㄠ','桃':'ㄊㄠˊ','梨':'ㄌㄧˊ','柳':'ㄌㄧㄡˇ','橘':'ㄐㄩˊ',
+  '葡':'ㄆㄨˊ','萄':'ㄊㄠˊ','芒':'ㄇㄤˊ','荔':'ㄌㄧˋ','枝':'ㄓ','柿':'ㄕˋ',
+  '鳳':'ㄈㄥˋ','凰':'ㄏㄨㄤˊ','麒':'ㄑㄧˊ','麟':'ㄌㄧㄣˊ','騰':'ㄊㄥˊ','躍':'ㄩㄝˋ',
+  '巢':'ㄔㄠˊ','洞':'ㄉㄨㄥˋ','瀑':'ㄆㄨˋ','源':'ㄩㄢˊ','江':'ㄐㄧㄤ','島':'ㄉㄠˇ',
+  '曉':'ㄒㄧㄠˇ','鸚':'ㄧㄥ','鵡':'ㄨˇ','鯊':'ㄕㄚ','雁':'ㄧㄢˋ','鶴':'ㄏㄜˊ',
+  '窩':'ㄨㄛ','崖':'ㄧㄚˊ','壁':'ㄅㄧˋ','峰':'ㄈㄥ','谷':'ㄍㄨˇ','灣':'ㄨㄢ',
+  '初':'ㄔㄨ','性':'ㄒㄧㄥˋ','善':'ㄕㄢˋ','春':'ㄔㄨㄣ','眠':'ㄇㄧㄢˊ','覺':'ㄐㄩㄝˊ',
+  '處':'ㄔㄨˋ','聞':'ㄨㄣˊ','啼':'ㄊㄧˊ','夜':'ㄧㄝˋ','來':'ㄌㄞˊ','風':'ㄈㄥ',
+  '龍':'ㄌㄨㄥˊ','龜':'ㄍㄨㄟ','噴':'ㄆㄣˋ','傑':'ㄐㄧㄝˊ','尾':'ㄨㄟˇ','初':'ㄔㄨ',
+  '眠':'ㄇㄧㄢˊ','聞':'ㄨㄣˊ','啼':'ㄊㄧˊ','曉':'ㄒㄧㄠˇ','鸚':'ㄧㄥ','鵡':'ㄨˇ',
+  '鯊':'ㄕㄚ','蘋':'ㄆㄧㄣˊ','蕉':'ㄐㄧㄠ','桃':'ㄊㄠˊ','梨':'ㄌㄧˊ','柳':'ㄌㄧㄡˇ',
+  '橘':'ㄐㄩˊ','葡':'ㄆㄨˊ','萄':'ㄊㄠˊ','芒':'ㄇㄤˊ','荔':'ㄌㄧˋ','枝':'ㄓ',
+  '柿':'ㄕˋ','鳳':'ㄈㄥˋ','凰':'ㄏㄨㄤˊ','麒':'ㄑㄧˊ','麟':'ㄌㄧㄣˊ','騰':'ㄊㄥˊ',
+  '躍':'ㄩㄝˋ','巢':'ㄔㄠˊ','洞':'ㄉㄨㄥˋ','瀑':'ㄆㄨˋ','島':'ㄉㄠˇ','雁':'ㄧㄢˋ',
+  '鶴':'ㄏㄜˊ','窩':'ㄨㄛ','崖':'ㄧㄚˊ','壁':'ㄅㄧˋ','峰':'ㄈㄥ','額':'ㄜˊ',
+  '頰':'ㄐㄧㄚˊ','喉':'ㄏㄡˊ','嚨':'ㄌㄨㄥˊ','肋':'ㄌㄟˋ','膝':'ㄒㄧ','踝':'ㄏㄨㄞˊ',
+  '拇':'ㄇㄨˇ','腕':'ㄨㄢˋ','肘':'ㄓㄡˇ','臀':'ㄊㄨㄣˊ','脊':'ㄐㄧˇ','肌':'ㄐㄧ',
+  '絡':'ㄌㄨㄛˋ','脈':'ㄇㄞˋ','痊':'ㄑㄩㄢˊ','癒':'ㄩˋ','疫':'ㄧˋ','苗':'ㄇㄧㄠˊ',
+  '菌':'ㄐㄩㄣˋ','毒':'ㄉㄨˊ','傷':'ㄕㄤ','患':'ㄏㄨㄢˋ','診':'ㄓㄣˇ','療':'ㄌㄧㄠˊ',
+  '治':'ㄓˋ','康':'ㄎㄤ','煩':'ㄈㄢˊ','惱':'ㄋㄠˇ','憂':'ㄧㄡ','鬱':'ㄩˋ',
+  '沮':'ㄐㄩˇ','憤':'ㄈㄣˋ','懼':'ㄐㄩˋ','慚':'ㄘㄢˊ','愧':'ㄎㄨㄟˋ','妒':'ㄉㄨˋ',
+  '嫉':'ㄐㄧˊ','驕':'ㄐㄧㄠ','傲':'ㄠˋ','謙':'ㄑㄧㄢ','遜':'ㄒㄩㄣˋ','虛':'ㄒㄩ',
+  '偽':'ㄨㄟˇ','執':'ㄓˊ','迷':'ㄇㄧˊ','惑':'ㄏㄨㄛˋ','疑':'ㄧˊ','惶':'ㄏㄨㄤˊ',
+  '蹦':'ㄅㄥˋ','踢':'ㄊㄧ','踩':'ㄘㄞˇ','踏':'ㄊㄚˋ','揮':'ㄏㄨㄟ','撥':'ㄅㄛ',
+  '搓':'ㄘㄨㄛ','捏':'ㄋㄧㄝ','抓':'ㄓㄨㄚ','摸':'ㄇㄛ','碰':'ㄆㄥˋ','撞':'ㄓㄨㄤˋ',
+  '戳':'ㄔㄨㄛ','刺':'ㄘˋ','割':'ㄍㄜ','剝':'ㄅㄛ','撕':'ㄙ','折':'ㄓㄜˊ',
+  '彎':'ㄨㄢ','扭':'ㄋㄧㄡˇ','甩':'ㄕㄨㄞˇ','丟':'ㄉㄧㄡ','拋':'ㄆㄠ','射':'ㄕㄜˋ',
+  '瞄':'ㄇㄧㄠˊ','躲':'ㄉㄨㄛˇ','藏':'ㄘㄤˊ','逃':'ㄊㄠˊ','追':'ㄓㄨㄟ','趕':'ㄍㄢˇ',
+  '衝':'ㄔㄨㄥ','鑽':'ㄓㄨㄢ','滾':'ㄍㄨㄣˇ','翻':'ㄈㄢ','旋':'ㄒㄩㄢˊ','霧':'ㄨˋ',
+  '霜':'ㄕㄨㄤ','露':'ㄌㄨˋ','霞':'ㄒㄧㄚˊ','虹':'ㄏㄨㄥˊ','閃':'ㄕㄢˇ','震':'ㄓㄣˋ',
+  '颱':'ㄊㄞˊ','旱':'ㄏㄢˋ','洪':'ㄏㄨㄥˊ','潮':'ㄔㄠˊ','礦':'ㄎㄨㄤˋ','岩':'ㄧㄢˊ',
+  '熔':'ㄖㄨㄥˊ','漿':'ㄐㄧㄤ','燼':'ㄐㄧㄣˋ','焰':'ㄧㄢˋ','煙':'ㄧㄢ','炒':'ㄔㄠˇ',
+  '煮':'ㄓㄨˇ','蒸':'ㄓㄥ','烤':'ㄎㄠˇ','炸':'ㄓㄚˋ','滷':'ㄌㄨˇ','燉':'ㄉㄨㄣˋ',
+  '拌':'ㄅㄢˋ','醃':'ㄧㄢ','醬':'ㄐㄧㄤˋ','汁':'ㄓ','餃':'ㄐㄧㄠˇ','餡':'ㄒㄧㄢˋ',
+  '麻':'ㄇㄚˊ','鮮':'ㄒㄧㄢ','嫩':'ㄋㄣˋ','脆':'ㄘㄨㄟˋ','韌':'ㄖㄣˋ','稠':'ㄔㄡˊ',
+  '濃':'ㄋㄨㄥˊ','淡':'ㄉㄢˋ','鐵':'ㄊㄧㄝˇ','捷':'ㄐㄧㄝˊ','航':'ㄏㄤˊ','港':'ㄍㄤˇ',
+  '隧':'ㄙㄨㄟˋ','堤':'ㄉㄧ','壩':'ㄅㄚˋ','渡':'ㄉㄨˋ','輪':'ㄌㄨㄣˊ','纜':'ㄌㄢˋ',
+  '索':'ㄙㄨㄛˇ','塔':'ㄊㄚˇ','廈':'ㄕㄚˋ','棟':'ㄉㄨㄥˋ','層':'ㄘㄥˊ','梯':'ㄊㄧ',
+  '廊':'ㄌㄤˊ','廳':'ㄊㄧㄥ','廚':'ㄔㄨˊ','衛':'ㄨㄟˋ','浴':'ㄩˋ','陽':'ㄧㄤˊ',
+  '閣':'ㄍㄜˊ','鉛':'ㄑㄧㄢ','橡':'ㄒㄧㄤˋ','擦':'ㄘㄚ','刷':'ㄕㄨㄚ','尺':'ㄔˇ',
+  '規':'ㄍㄨㄟ','儀':'ㄧˊ','簽':'ㄑㄧㄢ','評':'ㄆㄧㄥˊ','批':'ㄆㄧ','閱':'ㄩㄝˋ',
+  '複':'ㄈㄨˋ','測':'ㄘㄜˋ','驗':'ㄧㄢˋ','預':'ㄩˋ','缺':'ㄑㄩㄝ','席':'ㄒㄧˊ',
+  '遲':'ㄔˊ','籃':'ㄌㄢˊ','網':'ㄨㄤˇ','羽':'ㄩˇ','毛':'ㄇㄠˊ','乒':'ㄆㄧㄥ',
+  '乓':'ㄆㄤ','棒':'ㄅㄤˋ','壘':'ㄌㄟˇ','足':'ㄗㄨˊ','橄':'ㄍㄢˇ','欖':'ㄌㄢˇ',
+  '泳':'ㄩㄥˇ','潛':'ㄑㄧㄢˊ','跨':'ㄎㄨㄚˋ','撐':'ㄔㄥ','竿':'ㄍㄢ','摔':'ㄕㄨㄞ',
+  '道':'ㄉㄠˋ','拳':'ㄑㄩㄢˊ','劍':'ㄐㄧㄢˋ','弓':'ㄍㄨㄥ','箭':'ㄐㄧㄢˋ','律':'ㄌㄩˋ',
+  '奏':'ㄗㄡˋ','彈':'ㄊㄢˊ','琴':'ㄑㄧㄣˊ','弦':'ㄒㄧㄢˊ','鍵':'ㄐㄧㄢˋ','笛':'ㄉㄧˊ',
+  '簫':'ㄒㄧㄠ','鼓':'ㄍㄨˇ','鑼':'ㄌㄨㄛˊ','鈸':'ㄅㄛˊ','譜':'ㄆㄨˇ','曲':'ㄑㄩˇ',
+  '演':'ㄧㄢˇ','指':'ㄓˇ','編':'ㄅㄧㄢ','軟':'ㄖㄨㄢˇ','程':'ㄔㄥˊ','式':'ㄕˋ',
+  '碼':'ㄇㄚˇ','訊':'ㄒㄩㄣˋ','頻':'ㄆㄧㄣˊ','率':'ㄌㄩˋ','波':'ㄅㄛ','感':'ㄍㄢˇ',
+  '器':'ㄑㄧˋ','晶':'ㄐㄧㄥ','片':'ㄆㄧㄢˋ','職':'ㄓˊ','薪':'ㄒㄧㄣ','資':'ㄗ',
+  '福':'ㄈㄨˊ','稅':'ㄕㄨㄟˋ','範':'ㄈㄢˋ','制':'ㄓˋ','政':'ㄓㄥˋ','府':'ㄈㄨˇ',
+  '議':'ㄧˋ','員':'ㄩㄢˊ','選':'ㄒㄩㄢˇ','票':'ㄆㄧㄠˋ','候':'ㄏㄡˋ','助':'ㄓㄨˋ',
+  '捐':'ㄐㄩㄢ','獻':'ㄒㄧㄢˋ','慈':'ㄘˊ','凡':'ㄈㄢˊ','則':'ㄗㄜˊ','廢':'ㄈㄟˋ',
+  '夫':'ㄈㄨ','莫':'ㄇㄛˋ','敵':'ㄉㄧˊ','臥':'ㄨㄛˋ','嚐':'ㄔㄤˊ','膽':'ㄉㄢˇ',
+  '破':'ㄆㄛˋ','釜':'ㄈㄨˇ','沉':'ㄔㄣˊ','舟':'ㄓㄡ','陣':'ㄓㄣˋ','葉':'ㄧㄝˋ',
+  '精':'ㄐㄧㄥ','填':'ㄊㄧㄢˊ','守':'ㄕㄡˇ','株':'ㄓㄨ','待':'ㄉㄞˋ','刻':'ㄎㄜˋ',
+  '求':'ㄑㄧㄡˊ','亡':'ㄨㄤˊ','補':'ㄅㄨˇ','牢':'ㄌㄠˊ','狐':'ㄏㄨˊ','威':'ㄨㄟ',
+  '螳':'ㄊㄤˊ','螂':'ㄌㄤˊ','臂':'ㄅㄧˋ','掩':'ㄧㄢˇ','盜':'ㄉㄠˋ','鈴':'ㄌㄧㄥˊ',
+  '弄':'ㄋㄨㄥˋ','斧':'ㄈㄨˇ','鄭':'ㄓㄥˋ','履':'ㄌㄩˇ','矛':'ㄇㄠˊ','盾':'ㄉㄨㄣˋ',
+  '濫':'ㄌㄢˋ','竽':'ㄩˊ','充':'ㄔㄨㄥ',
+};
+
+const ZY_ALT = {
+  '模':['ㄇㄡˊ','ㄇㄨˊ'],'過':['ㄍㄨㄛˋ','ㄍㄨㄛ'],'度':['ㄉㄨˋ','ㄉㄨㄛˋ'],
+  '長':['ㄔㄤˊ','ㄓㄤˇ'],'好':['ㄏㄠˇ','ㄏㄠˋ'],'中':['ㄓㄨㄥ','ㄓㄨㄥˋ'],
+  '地':['ㄉㄧˋ','ㄉㄜ˙'],'得':['ㄉㄜ˙','ㄉㄜˊ'],'了':['ㄌㄜ˙','ㄌㄧㄠˇ'],
+};
+
+const PUNCT = new Set(['。','，','、','！','？','；','：','"','"','（','）','…','—','-','～']);
+const TONES = new Set(['ˊ','ˇ','ˋ','˙']);
+
+let worksheetData = null;
+let currentCell = null;
+
+function parseWords(text) {
+  return text.split(/[。，、 \n\r\t]+/).map(w => w.trim()).filter(w => w.length > 0);
+}
+
+function splitZhuyin(zy) {
+  if (!zy) return { body: '', tone: '' };
+  let tone = '', body = '';
+  for (const ch of zy) {
+    if (TONES.has(ch)) tone = ch;
+    else body += ch;
+  }
+  return { body, tone };
+}
+
+// ── 注音引擎：整詞查詢優先，單字 fallback，修正記憶 ──
+function loadJSON(key){ try{ return JSON.parse(localStorage.getItem(key)||'{}'); }catch(e){ return {}; } }
+function saveJSON(key,obj){ try{ localStorage.setItem(key,JSON.stringify(obj)); }catch(e){} }
+
+async function fetchMoedict(term){
+  try{
+    const res=await fetch(`https://www.moedict.tw/a/${encodeURIComponent(term)}.json`);
+    if(!res.ok) return null;
+    return await res.json();
+  }catch(e){ return null; }
+}
+
+// 整詞查詢：回傳 {zys:[每字注音], alts:[每字備選], checks:[每字是否需確認]} 或 null
+async function lookupWord(word, wordCache){
+  if(wordCache[word]) return wordCache[word];
+  const data=await fetchMoedict(word);
+  if(!data || !Array.isArray(data.h) || !data.h.length) return null;
+  const variants=data.h.map(h=>(h.b||'').trim().split(/\s+/)).filter(v=>v.length===[...word].length);
+  if(!variants.length) return null;
+  const zys=variants[0];
+  const alts=zys.map((z,i)=>[...new Set(variants.map(v=>v[i]))]);
+  const checks=alts.map(a=>a.length>1);
+  const result={zys,alts,checks};
+  wordCache[word]=result;
+  return result;
+}
+
+// 單字查詢：回傳所有讀音陣列
+async function lookupChar(ch, charCache){
+  if(charCache[ch]) return charCache[ch];
+  const data=await fetchMoedict(ch);
+  let readings=[];
+  if(data && Array.isArray(data.h)){
+    readings=[...new Set(data.h.map(h=>(h.b||'').trim()).filter(Boolean))];
+  }
+  if(!readings.length && ZY[ch]) readings=[ZY[ch]];
+  if(ZY_ALT[ch]) ZY_ALT[ch].forEach(r=>{ if(!readings.includes(r)) readings.push(r); });
+  if(readings.length) charCache[ch]=readings;
+  return readings;
+}
+
+async function resolveWord(word, wordCache, charCache, userFix){
+  const chars=[...word];
+  if(userFix[word] && userFix[word].length===chars.length){
+    return {zys:userFix[word], alts:chars.map(()=>[]), checks:chars.map(()=>false)};
+  }
+  if(chars.length>1){
+    const w=await lookupWord(word, wordCache);
+    if(w) return w;
+  }
+  // fallback：逐字查，破音字標記需確認
+  const zys=[], alts=[], checks=[];
+  for(const ch of chars){
+    if(PUNCT.has(ch)){ zys.push(''); alts.push([]); checks.push(false); continue; }
+    const readings=await lookupChar(ch, charCache);
+    zys.push(readings[0]||'');
+    alts.push(readings);
+    checks.push(readings.length!==1);
+  }
+  return {zys,alts,checks};
+}
+
+function buildCells(words, resolved){
+  const cells=[];
+  words.forEach((word,wi)=>{
+    const r=resolved.get(word);
+    [...word].forEach((char,idx)=>{
+      cells.push({
+        char, word, idx,
+        zhuyin:r.zys[idx]||'',
+        zyAlts:(r.alts[idx]&&r.alts[idx].length>1)?r.alts[idx]:null,
+        needCheck:!!r.checks[idx],
+        isPunct:PUNCT.has(char),
+        hidden:false, zyHidden:false,
+      });
+    });
+    if(wi<words.length-1){
+      cells.push({char:'。',zhuyin:'',isPunct:true,isSep:true,hidden:false,zyHidden:true});
+    }
+  });
+  return cells;
+}
+
+function layoutColumns(cells, colLen){
+  const cols=[];
+  for(let i=0;i<cells.length;i+=colLen) cols.push(cells.slice(i,i+colLen));
+  return cols;
+}
+
+async function generate(){
+  const raw=document.getElementById('wordsInput').value;
+  const colLen=parseInt(document.getElementById('colCount').value);
+  const words=parseWords(raw);
+  if(!words.length){ alert('請輸入至少一個語詞！'); return; }
+
+  const btn=document.querySelector('.btn-generate');
+  btn.textContent='查詢注音中...'; btn.disabled=true;
+  try{
+    const wordCache=loadJSON('zyWordCache');
+    const charCache=loadJSON('zyCharCache');
+    const userFix=loadJSON('zyUserFix');
+    const resolved=new Map();
+    await Promise.all([...new Set(words)].map(async w=>{
+      resolved.set(w, await resolveWord(w, wordCache, charCache, userFix));
+    }));
+    saveJSON('zyWordCache',wordCache);
+    saveJSON('zyCharCache',charCache);
+    const cells=buildCells(words,resolved);
+    const cols=layoutColumns(cells,colLen);
+    worksheetData={cells,cols};
+    renderWorksheet(cols);
+    const n=cells.filter(c=>c.needCheck).length;
+    if(n>0) btn.textContent=`生成預覽（${n} 個注音待確認）`;
+  }catch(e){
+    alert('生成失敗：'+e.message);
+  }finally{
+    if(!btn.textContent.includes('待確認')) btn.textContent='生成預覽';
+    btn.disabled=false;
+  }
+}
+
+// 修正一個字：同詞同位置全部套用，並記住整個詞
+function applyFix(cell, newZy){
+  if(!worksheetData) return;
+  worksheetData.cells.forEach(c=>{
+    if(c.word===cell.word && c.idx===cell.idx){
+      c.zhuyin=newZy; c.zyHidden=false; c.needCheck=false;
+      if(c._zyCol) renderZyCol(c._zyCol,c);
+      if(c._cellEl) c._cellEl.classList.remove('need-check');
+    }
+  });
+  const chars=[...cell.word];
+  const zys=chars.map((_,i)=>{
+    const found=worksheetData.cells.find(c=>c.word===cell.word&&c.idx===i);
+    return found?found.zhuyin:'';
+  });
+  const userFix=loadJSON('zyUserFix');
+  userFix[cell.word]=zys;
+  saveJSON('zyUserFix',userFix);
+}
+
+function renderWorksheet(cols) {
+  const area = document.getElementById('worksheetArea');
+  area.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'worksheet-wrap';
+  const grid = document.createElement('div');
+  grid.className = 'grid-container';
+
+  cols.forEach(colCells => {
+    const colEl = document.createElement('div');
+    colEl.className = 'grid-col';
+    colCells.forEach(cell => colEl.appendChild(buildCellEl(cell)));
+    grid.appendChild(colEl);
+  });
+
+  wrap.appendChild(grid);
+  area.appendChild(wrap);
+  wrap.scrollLeft = wrap.scrollWidth; // 欄數多時，從最右邊第一欄開始看
+}
+
+// 只加一次 click 監聽（避免每次 render 累加）
+document.addEventListener('click', e => {
+  if (!document.getElementById('zyPopup').contains(e.target)) {
+    document.getElementById('zyPopup').classList.remove('open');
+  }
+});
+
+function buildCellEl(cell) {
+  const cellEl = document.createElement('div');
+  cellEl.className = 'cell' + (cell.isPunct ? ' punct' : '') + (cell.hidden ? ' hidden' : '') + (cell.needCheck ? ' need-check' : '');
+
+  // 字格
+  const charBox = document.createElement('div');
+  charBox.className = 'char-box' + (cell.isPunct ? ' no-hover' : '');
+
+  const charInner = document.createElement('div');
+  charInner.className = 'char-inner';
+  charInner.textContent = cell.char;
+  charBox.appendChild(charInner);
+
+  if (!cell.isPunct) {
+    charBox.addEventListener('click', e => {
+      e.stopPropagation();
+      cell.hidden = !cell.hidden;
+      cellEl.classList.toggle('hidden', cell.hidden);
+    });
+  }
+
+  // 注音欄
+  const zyCol = document.createElement('div');
+  zyCol.className = 'zy-col';
+  renderZyCol(zyCol, cell);
+
+  if (!cell.isPunct) {
+    zyCol.addEventListener('click', e => {
+      e.stopPropagation();
+      openZyPopup(cell, zyCol);
+    });
+  }
+
+  cellEl.appendChild(charBox);
+  cellEl.appendChild(zyCol);
+  cell._cellEl = cellEl;
+  cell._zyCol = zyCol;
+  return cellEl;
+}
+
+function renderZyCol(zyCol, cell) {
+  zyCol.innerHTML = '';
+  if (!cell.zhuyin || cell.zyHidden || cell.isPunct) return;
+
+  const { body, tone } = splitZhuyin(cell.zhuyin);
+  const chars = [...body];
+
+  const bodyDiv = document.createElement('div');
+  bodyDiv.className = 'zy-body';
+
+  if (tone === '˙') {
+    // 輕聲：˙ 在最上方單獨一行，然後接所有符號
+    const t = document.createElement('span');
+    t.className = 'zy-tone';
+    t.textContent = tone;
+    bodyDiv.appendChild(t);
+    chars.forEach(ch => {
+      const s = document.createElement('span');
+      s.className = 'zy-sym';
+      s.textContent = ch;
+      bodyDiv.appendChild(s);
+    });
+  } else {
+    // 一般聲調：符號垂直排列，最後一個符號跟聲調同行
+    chars.forEach((ch, i) => {
+      const isLast = (i === chars.length - 1) && tone;
+      if (isLast) {
+        const row = document.createElement('div');
+        row.className = 'zy-row';
+        const s = document.createElement('span');
+        s.className = 'zy-sym';
+        s.textContent = ch;
+        const t = document.createElement('span');
+        t.className = 'zy-tone';
+        t.textContent = tone;
+        row.appendChild(s);
+        row.appendChild(t);
+        bodyDiv.appendChild(row);
+      } else {
+        const s = document.createElement('span');
+        s.className = 'zy-sym';
+        s.textContent = ch;
+        bodyDiv.appendChild(s);
+      }
+    });
+  }
+
+  zyCol.appendChild(bodyDiv);
+}
+
+// ── Popup ──
+function openZyPopup(cell, zyCol) {
+  currentCell = { cell, zyCol };
+  const popup = document.getElementById('zyPopup');
+  document.getElementById('zyPopupTitle').textContent = `「${cell.char}」注音`;
+  const opts = document.getElementById('zyOptions');
+  opts.innerHTML = '';
+
+  const readings = [];
+  if (cell.zhuyin) readings.push(cell.zhuyin);
+  if (cell.zyAlts) cell.zyAlts.forEach(r => { if (!readings.includes(r)) readings.push(r); });
+
+  // 備選讀音按鈕
+  readings.forEach((r, i) => {
+    const btn = document.createElement('div');
+    btn.className = 'zy-option' + (cell.zhuyin === r && !cell.zyHidden ? ' selected' : '');
+    btn.innerHTML = `${r}<small>${i === 0 ? '本讀' : '讀音 '+(i+1)}</small>`;
+    btn.addEventListener('click', () => {
+      applyFix(cell, r);
+      opts.querySelectorAll('.zy-option').forEach(o => o.classList.remove('selected'));
+      btn.classList.add('selected');
+      inp.value = r;
+    });
+    opts.appendChild(btn);
+  });
+
+  // 永遠顯示手動輸入框
+  const inp = document.createElement('input');
+  inp.className = 'zy-inp';
+  inp.type = 'text';
+  inp.placeholder = '手動輸入注音（如：ㄅㄚ˙）';
+  inp.value = cell.zhuyin || '';
+  inp.addEventListener('input', () => {
+    applyFix(cell, inp.value);
+    opts.querySelectorAll('.zy-option').forEach(o => o.classList.remove('selected'));
+  });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { popup.classList.remove('open'); }
+    if (e.key === 'Escape') { popup.classList.remove('open'); }
+  });
+  opts.appendChild(inp);
+
+  const rect = zyCol.getBoundingClientRect();
+  const popupH = 240; // 預估 popup 高度
+  const popupW = 200;
+
+  // 垂直：優先顯示在格子旁邊，超出畫面底部則往上移
+  let top = rect.top;
+  if (top + popupH > window.innerHeight - 10) {
+    top = window.innerHeight - popupH - 10;
+  }
+  if (top < 10) top = 10;
+
+  // 水平：優先右邊，不夠則左邊
+  let left = rect.right + 8;
+  if (left + popupW > window.innerWidth - 8) {
+    left = rect.left - popupW - 8;
+  }
+  if (left < 8) left = 8;
+
+  popup.style.position = 'fixed';
+  popup.style.top = top + 'px';
+  popup.style.left = left + 'px';
+  popup.classList.add('open');
+}
+
+function hideZhuyin() {
+  if (!currentCell) return;
+  currentCell.cell.zyHidden = true;
+  renderZyCol(currentCell.zyCol, currentCell.cell);
+  document.getElementById('zyPopup').classList.remove('open');
+}
+
+function autoPrintScale() {
+  const wrap = document.querySelector('.worksheet-wrap');
+  const grid = document.querySelector('.grid-container');
+  if (wrap && grid) {
+    // 重設縮放
+    wrap.style.transform = '';
+    const available = window.innerWidth - 40;
+    const gridW = grid.offsetWidth;
+    if (gridW > available) {
+      const scale = available / gridW;
+      wrap.style.transform = `scale(${scale})`;
+      wrap.style.transformOrigin = 'top right';
+    }
+  }
+  window.print();
+  // 列印後重設
+  setTimeout(() => {
+    if (wrap) wrap.style.transform = '';
+  }, 1000);
+}
+
+function toggleChars() {
+  if (!worksheetData) return;
+  const cells = worksheetData.cells.filter(c => !c.isPunct);
+  const hide = cells.some(c => !c.hidden);   // 還有顯示的 → 全部隱藏；否則全部顯示
+  cells.forEach(c => {
+    c.hidden = hide;
+    if (c._cellEl) c._cellEl.classList.toggle('hidden', hide);
+  });
+}
+
+function toggleZy() {
+  if (!worksheetData) return;
+  const cells = worksheetData.cells.filter(c => !c.isPunct && c.zhuyin);
+  const hide = cells.some(c => !c.zyHidden);
+  cells.forEach(c => {
+    c.zyHidden = hide;
+    if (c._zyCol) renderZyCol(c._zyCol, c);
+  });
+}
+
+function goHome() {
+  document.getElementById('wordsInput').value = '';
+  document.getElementById('colCount').value = '12';
+  document.getElementById('zyPopup').classList.remove('open');
+  document.getElementById('worksheetArea').innerHTML =
+    '<div class="empty-state"><p>請輸入語詞後按「生成預覽」</p></div>';
+  worksheetData = null;
+  currentCell = null;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</body>
+</html>
