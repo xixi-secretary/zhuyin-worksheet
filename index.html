@@ -333,6 +333,20 @@
     .grid-container { text-align: left; }
   }
 
+  /* 每欄字數：標籤在左、按鈕在右，固定一排 */
+  .count-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .count-label { flex-shrink: 0; white-space: nowrap; font-size: 13.5px; color: var(--ink-light); }
+  .count-btns { flex: 1; min-width: 0; display: flex; justify-content: flex-end; gap: 6px; }
+  .count-btn {
+    flex: 1; min-width: 0; max-width: 64px; min-height: 44px;
+    border: 1.5px solid var(--border); border-radius: 10px;
+    background: white; color: var(--ink); font-size: 16px; cursor: pointer;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .count-btn[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); font-weight: 700; }
+  .count-btn:focus-visible { outline: 3px solid #3a6db5; outline-offset: 2px; }
+  #wordsInput { min-height: 160px; }
+
   @media screen and (max-width: 600px) {
     .panel, .preview-panel { padding: 18px 14px; }
     .btn-sm { min-height: 48px; padding: 10px 6px; }
@@ -398,16 +412,15 @@
       <textarea id="wordsInput" placeholder=""></textarea>
     </div>
 
-    <div class="row">
-      <div class="col" style="max-width:180px">
-        <label>每列字數</label>
-        <select id="colCount">
-          <option value="10">10 字</option>
-          <option value="12" selected>12 字</option>
-          <option value="14">14 字</option>
-          <option value="16">16 字</option>
-        </select>
+    <div class="count-row">
+      <span class="count-label" id="colCountLabel">每欄字數</span>
+      <div class="count-btns" role="group" aria-labelledby="colCountLabel">
+        <button type="button" class="count-btn" data-n="10" aria-pressed="false" onclick="setColCount('10')">10</button>
+        <button type="button" class="count-btn" data-n="12" aria-pressed="true" onclick="setColCount('12')">12</button>
+        <button type="button" class="count-btn" data-n="14" aria-pressed="false" onclick="setColCount('14')">14</button>
+        <button type="button" class="count-btn" data-n="16" aria-pressed="false" onclick="setColCount('16')">16</button>
       </div>
+      <input type="hidden" id="colCount" value="12">
     </div>
 
     <button class="btn-generate" onclick="generate()">生成預覽</button>
@@ -1036,9 +1049,15 @@ function toggleZy() {
   });
 }
 
+// 選擇每欄字數
+function setColCount(n) {
+  document.getElementById('colCount').value = n;
+  document.querySelectorAll('.count-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.n === n));
+}
+
 function goHome() {
   document.getElementById('wordsInput').value = '';
-  document.getElementById('colCount').value = '12';
+  setColCount('12');
   document.getElementById('zyPopup').classList.remove('open');
   document.getElementById('worksheetArea').innerHTML =
     '<div class="empty-state"><p>請輸入語詞後按「生成預覽」</p></div>';
