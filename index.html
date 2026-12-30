@@ -340,7 +340,7 @@
 
   @media print {
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { background: white !important; margin: 0; padding: 0; }
+    body { background: white !important; margin: 0; padding: 0; min-height: 0 !important; }
     header { display: none !important; }
     .panel { display: none !important; }
     .hint { display: none !important; }
@@ -357,6 +357,7 @@
     .grid-container {
       margin: 0 0 0 auto !important;
       display: inline-flex !important;
+      vertical-align: top;
       page-break-inside: avoid;
       break-inside: avoid;
     }
@@ -365,15 +366,15 @@
       break-inside: avoid;
     }
     :root {
-      --cell: 20mm;
-      --zy-w: 8mm;
+      --cell: calc(20mm * var(--pk, 1));   /* --pk：列印縮放比例，由 fitPrintScale() 計算 */
+      --zy-w: calc(8mm * var(--pk, 1));
     }
-    .char-inner { font-size: 14mm !important; }
-    .cell.punct .char-inner { font-size: 9mm !important; }
-    .zy-sym { font-size: 4mm !important; }
-    .zy-tone { font-size: 3.5mm !important; }
+    .char-inner { font-size: calc(14mm * var(--pk, 1)) !important; }
+    .cell.punct .char-inner { font-size: calc(9mm * var(--pk, 1)) !important; }
+    .zy-sym { font-size: calc(4mm * var(--pk, 1)) !important; }
+    .zy-tone { font-size: calc(3.5mm * var(--pk, 1)) !important; }
     @page {
-      size: A4 landscape;
+      size: A4 portrait;
       margin: 10mm;
     }
   }
@@ -969,25 +970,31 @@ function hideZhuyin() {
   document.getElementById('zyPopup').classList.remove('open');
 }
 
-function autoPrintScale() {
-  const wrap = document.querySelector('.worksheet-wrap');
+// 依欄數與每欄字數計算列印比例，讓整張考券放進一頁 A4 直向
+function fitPrintScale() {
   const grid = document.querySelector('.grid-container');
-  if (wrap && grid) {
-    // 重設縮放
-    wrap.style.transform = '';
-    const available = window.innerWidth - 40;
-    const gridW = grid.offsetWidth;
-    if (gridW > available) {
-      const scale = available / gridW;
-      wrap.style.transform = `scale(${scale})`;
-      wrap.style.transformOrigin = 'top right';
-    }
-  }
+  if (!grid) return;
+  const cols = grid.children.length;
+  const rows = Math.max(...Array.from(grid.children, col => col.children.length));
+  const PX = 96 / 25.4;                 // 1mm 換算成 px
+  // A4 扣掉 10mm 邊界為 190×277mm，再保留安全空間（手機列印邊界可能較大）
+  const maxW = 186 * PX, maxH = 265 * PX;
+  const borderW = 4 + 1.5 * (cols - 1); // 外框＋欄線（不隨比例縮放）
+  const borderH = 4;
+  const scale = Math.min(
+    1,                                  // 只縮小、不放大
+    (maxW - borderW) / (cols * 28 * PX), // 每欄寬：字格 20mm＋注音 8mm
+    (maxH - borderH) / (rows * 20 * PX)  // 每格高 20mm
+  );
+  document.documentElement.style.setProperty('--pk', scale.toFixed(4)); // 只有列印樣式會用到
+}
+
+// 用瀏覽器選單或快速鍵列印時也自動縮放
+window.addEventListener('beforeprint', fitPrintScale);
+
+function autoPrintScale() {
+  fitPrintScale();
   window.print();
-  // 列印後重設
-  setTimeout(() => {
-    if (wrap) wrap.style.transform = '';
-  }, 1000);
 }
 
 function toggleChars() {
