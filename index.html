@@ -436,7 +436,7 @@
 <div class="zy-popup" id="zyPopup">
   <h4 id="zyPopupTitle">選擇注音</h4>
   <div class="zy-options" id="zyOptions"></div>
-  <button class="zy-btn-hide" onclick="document.getElementById('zyPopup').classList.remove('open')">確定</button>
+  <button class="zy-btn-hide" onclick="confirmZy()">確定</button>
 </div>
 
 <script>
@@ -779,6 +779,24 @@ function applyFix(cell, newZy){
   const userFix=loadJSON('zyUserFix');
   userFix[cell.word]=zys;
   saveJSON('zyUserFix',userFix);
+}
+
+// 按「確定」＝確認目前的注音（空白不記），保留原本的顯示/隱藏狀態
+function confirmZy() {
+  if (currentCell && currentCell.cell.zhuyin) {
+    const { cell, zyCol } = currentCell;
+    const wasHidden = cell.zyHidden;
+    applyFix(cell, cell.zhuyin);
+    if (wasHidden) {
+      worksheetData.cells.forEach(c => {
+        if (c.word === cell.word && c.idx === cell.idx) {
+          c.zyHidden = true;
+          if (c._zyCol) renderZyCol(c._zyCol, c);
+        }
+      });
+    }
+  }
+  document.getElementById('zyPopup').classList.remove('open');
 }
 
 function renderWorksheet(cols) {
