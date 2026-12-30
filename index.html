@@ -118,13 +118,13 @@
 
   /* Preview */
   .preview-panel { background: white; border-radius: 14px; padding: 20px; box-shadow: 0 2px 14px rgba(0,0,0,.08); }
-  .preview-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+  .preview-header { display: flex; align-items: center; justify-content: flex-start; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
   .preview-title { font-family: 'Noto Serif TC', serif; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
   .preview-title::before { content: ''; display: inline-block; width: 4px; height: 16px; background: var(--gold); border-radius: 2px; }
 
   .hint { background: var(--gold-pale); border: 1px solid #f0d860; border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #7a6a00; margin-bottom: 14px; }
 
-  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn-group { display: flex; gap: 6px; flex-wrap: nowrap; }
   .btn-sm {
     padding: 6px 12px; border-radius: 7px; font-size: 12px;
     font-family: 'Noto Sans TC', sans-serif; cursor: pointer; border: none;
@@ -219,7 +219,7 @@
   .zy-body {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
   }
 
@@ -229,6 +229,7 @@
     flex-direction: row;
     align-items: flex-start;
     line-height: 1;
+    position: relative;   /* 寬度只算注音符號，聲調不影響置中 */
   }
 
   .zy-sym {
@@ -248,7 +249,9 @@
     user-select: none;
     display: block;
     line-height: 1.25;
+    text-align: center;   /* 輕聲點置中 */
   }
+  .zy-row .zy-tone { position: absolute; left: 100%; top: 0; }
 
   /* Empty state */
   .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-light); }
@@ -316,7 +319,9 @@
     .btn-reveal, .btn-hide { background: white; border: 1.5px solid var(--gold); }
     .btn-reveal:hover, .btn-hide:hover { background: var(--gold-pale); }
     .btn-reveal:active, .btn-hide:active { background: var(--gold-light); }
-    .btn-print { margin-left: 14px; min-width: 96px; font-weight: 700; }
+    .preview-title { white-space: nowrap; }
+    .btn-group .btn-sm { min-height: 36px; padding: 6px 16px; white-space: nowrap; }
+    .btn-print { width: 100%; font-weight: 700; }
     .btn-print:active { background: #244880; }
     .btn-generate:focus-visible, .btn-sm:focus-visible { outline: 3px solid #3a6db5; outline-offset: 2px; }
 
@@ -327,9 +332,7 @@
 
   @media screen and (max-width: 600px) {
     .panel, .preview-panel { padding: 18px 14px; }
-    .btn-group { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
     .btn-sm { min-height: 48px; padding: 10px 6px; }
-    .btn-print { grid-column: 1 / -1; margin: 8px 0 0; }
   }
 
   @media print {
@@ -416,10 +419,10 @@
     <div class="preview-header">
       <div class="preview-title">預覽</div>
       <div class="btn-group">
-        <button class="btn-sm btn-reveal" onclick="toggleChars()">國字顯示/隱藏</button>
-        <button class="btn-sm btn-hide"   onclick="toggleZy()">注音顯示/隱藏</button>
-        <button class="btn-sm btn-print"  onclick="autoPrintScale()">列印</button>
+        <button class="btn-sm btn-reveal" onclick="toggleChars()" aria-label="國字顯示/隱藏">國字</button>
+        <button class="btn-sm btn-hide"   onclick="toggleZy()" aria-label="注音顯示/隱藏">注音</button>
       </div>
+      <button class="btn-sm btn-print"  onclick="autoPrintScale()">列印</button>
     </div>
     <div class="hint">紅框注音是破音字或查不到的字，請點它確認；改一次會記住，下次同一個詞自動套用。點擊<strong>國字</strong>可切換顯示／隱藏</div>
     <div id="worksheetArea">
